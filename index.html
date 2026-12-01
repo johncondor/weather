@@ -47,6 +47,15 @@
 
   .alert{margin:22px 0 0;padding:10px 14px;border-left:3px solid currentColor;background:var(--chip);font-size:.98rem;display:none}
   .alert b{font-weight:500}
+  /* alert text (banner + map popups) */
+  .alx-when{color:var(--muted);font-style:italic}
+  .leaflet-popup .alx-when{color:#6b6356}
+  .alx-head{display:block;margin-top:2px}
+  .alx-more summary{cursor:pointer;margin-top:4px;text-decoration:underline;text-underline-offset:3px;width:max-content}
+  .alx-more p{margin:6px 0 0}
+  .alx-more .alx-do{margin-top:10px}
+  /* the map is short, so expanded text scrolls inside the popup instead of growing past the map */
+  .leaflet-popup .alx-more[open]{max-height:150px;overflow-y:auto;padding-right:4px}
 
   h2{font-size:.82rem;font-weight:500;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin:42px 0 0;padding-bottom:8px;border-bottom:1px solid var(--rule)}
   .dayitem{border-bottom:1px solid var(--rule)}
@@ -961,7 +970,7 @@ async function loadLive(){
     place: P.relativeLocation ? `${P.relativeLocation.properties.city}, ${P.relativeLocation.properties.state}` : LOC.name,
     now: { temp: h0.temperature, short: h0.shortForecast, wind: `${h0.windDirection} ${h0.windSpeed}`, daytime: h0.isDaytime },
     lede: per[0].detailedForecast,
-    alert: a ? { event: a.properties.event, headline: a.properties.headline } : null,
+    alert: a ? a.properties : null,
     periods: rows,
     hours
   };
@@ -969,6 +978,25 @@ async function loadLive(){
 
 /* Escape text before it goes into innerHTML. */
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+
+/* One NWS alert (its .properties) as HTML: event, plain headline, end time,
+   and a tap-to-open "More" with the full description and instructions.
+   Used by both the Cornwall banner and the map popups. */
+function alertHTML(p){
+  const head = ((p.parameters && p.parameters.NWSheadline) || [])[0] || "";
+  /* NWS headlines are ALL CAPS; make them sentence case but keep times, zones and names readable. */
+  const plain = head ? (head.charAt(0) + head.slice(1).toLowerCase())
+    .replace(/\b(am|pm|est|edt|nws)\b/g, w => w.toUpperCase())
+    .replace(/\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday|january|february|march|april|june|july|august|september|october|november|december|vermont|new york|lake champlain|addison|rutland|chittenden)\b/g,
+      w => w.replace(/\b\w/g, c => c.toUpperCase())) : "";
+  const end = p.ends || p.expires;
+  const until = end ? "Until " + new Date(end).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : "";
+  const paras = t => String(t || "").trim().split(/\n\s*\n/).map(s => `<p>${esc(s.replace(/\s*\n\s*/g, " "))}</p>`).join("");
+  const more = paras(p.description) + (p.instruction ? `<p class="alx-do"><b>What to do:</b></p>${paras(p.instruction)}` : "");
+  return `<b>${esc(p.event)}</b>${until ? ` <span class="alx-when">· ${esc(until)}</span>` : ""}` +
+    (plain ? `<span class="alx-head">${esc(plain)}.</span>` : "") +
+    (more ? `<details class="alx-more"><summary>More</summary>${more}</details>` : "");
+}
 
 function render(d){
   document.getElementById("place").textContent = d.place;
@@ -978,7 +1006,7 @@ function render(d){
   document.getElementById("meta").textContent = `Wind ${d.now.wind}`;
   document.getElementById("lede").textContent = d.lede;
   const al = document.getElementById("alert");
-  if (d.alert){ al.style.display = "block"; al.innerHTML = `<b>${esc(d.alert.event)}.</b> ${esc(d.alert.headline)}`; }
+  if (d.alert){ al.style.display = "block"; al.innerHTML = alertHTML(d.alert); }
   else al.style.display = "none";
   document.getElementById("days").innerHTML = d.periods.map((p, i) => `
     <div class="dayitem" data-date="${esc(p.date)}">
@@ -1053,6 +1081,13 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && la
   }).addTo(map);
   const radar = L.tileLayer(RADAR, { opacity: .62, maxNativeZoom: 9, attribution: "Radar: NOAA/NWS via Iowa Environmental Mesonet" }).addTo(map);
   const alerts = L.layerGroup().addTo(map);
+  /* When "More" opens or closes in a popup, resize it and pan the map so the whole popup stays in view. */
+  /* (popup.update() would rebuild the content and close "More" again, so redo only layout + position + pan;
+     these are Leaflet 1.9 internals, fine because Leaflet is inlined at a fixed version.) */
+  map.on("popupopen", e => e.popup.getElement().addEventListener("toggle", () => {
+    const p = e.popup;
+    if (p._updateLayout) { p._updateLayout(); p._updatePosition(); p._adjustPan(); }
+  }, true));
   L.circleMarker([LOC.lat, LOC.lon], { radius: 7, color: "#fff", weight: 2, fillColor: "#b3261e", fillOpacity: 1 })
     .bindTooltip(LOC.name).addTo(map);
 
@@ -1093,7 +1128,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && la
         }
         const c = SEV[p.severity] || SEV.Unknown;
         L.geoJSON({ type: "Feature", properties: {}, geometry: g }, { style: { color: c, weight: 2, fillColor: c, fillOpacity: .25 } })
-          .bindPopup(`<b>${esc(p.event)}</b><br>${esc(p.headline)}`).addTo(alerts);
+          .bindPopup(alertHTML(p), { maxWidth: 300 }).addTo(alerts);
         n++;
       }
       note.textContent = n ? `${n} active alert${n > 1 ? "s" : ""} in ${STATE}` : `No active alerts in ${STATE}`;
