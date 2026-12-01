@@ -101,6 +101,8 @@
   .menuwrap{display:block;border-radius:10px;overflow:hidden;border:1px solid var(--rule);background:#fff}
   .menuwrap img{display:block;width:100%;height:auto}
   .menuwrap[hidden]{display:none}
+  #calnote{margin:14px 0 0}
+  .menunote{font-size:.9rem;color:var(--muted);font-style:italic}
 
   /* background picker */
   #pickBtn{position:fixed;right:18px;bottom:18px;width:44px;height:44px;border-radius:50%;border:1px solid var(--rule);background:var(--chip);color:var(--fg);cursor:pointer;display:grid;place-items:center;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);z-index:5}
@@ -799,7 +801,6 @@ svg.leaflet-image-layer.leaflet-interactive path {
     <div class="dow" id="dow"></div>
     <div class="calrow">
       <div class="cal" id="cal"></div>
-      <a class="calink" href="https://resources.finalsite.net/images/v1780415497/acsdvtorg/pkwyngyptv5bmv9nme5x/SchoolCalendar2026-2027-Calendar3.pdf" target="_blank" rel="noopener noreferrer">School Calendar</a>
     </div>
   </header>
 
@@ -856,6 +857,23 @@ svg.leaflet-image-layer.leaflet-interactive path {
         img.alt = m.title;
         img.src = m.image_url;
         link.href = m.image_url;
+      })
+      .catch(() => {});
+  </script>
+
+  <h2>The school calendar</h2>
+  <p id="calnote"><a class="calink" id="callink" href="https://www.acsdvt.org/families/school-calendar" target="_blank" rel="noopener noreferrer">School Calendar</a> <span class="menunote">· opens the district calendar</span></p>
+  <script>
+    // calendar.json is refreshed daily by the same GitHub Action as menu.json.
+    // If it's missing, the link above goes to the district calendar page.
+    fetch("calendar.json", { cache: "no-cache" })
+      .then(r => r.json())
+      .then(c => {
+        if (!/^https:\/\//.test(c.pdf_url)) return;
+        const a = document.getElementById("callink");
+        a.href = c.pdf_url;
+        a.textContent = "School Calendar " + (c.title.match(/\d{4}\s*[-–]\s*\d{4}/) || [""])[0].replace(/\s*[-–]\s*/, "–");
+        a.nextElementSibling.textContent = "· PDF";
       })
       .catch(() => {});
   </script>

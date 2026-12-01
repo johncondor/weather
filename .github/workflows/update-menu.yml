@@ -1,4 +1,4 @@
-name: Update lunch menu link
+name: Update lunch menu and calendar links
 
 on:
   schedule:
@@ -16,14 +16,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python scripts/update_menu.py menu.json
+      - run: python scripts/update_menu.py
       - name: Commit if changed
+        if: always()   # still save whichever link worked if the other one failed
         run: |
-          if git diff --quiet -- menu.json && git ls-files --error-unmatch menu.json >/dev/null 2>&1; then
+          git add menu.json calendar.json
+          if git diff --cached --quiet; then
             echo "No change"; exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
-          git add menu.json
-          git commit -m "Update lunch menu link"
+          git commit -m "Update lunch menu / calendar links"
           git push
