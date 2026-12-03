@@ -852,7 +852,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
     <img id="menuimg" alt="Cornwall School lunch menu">
   </a>
   <script>
-    // menu.json is refreshed daily by a GitHub Action (.github/workflows/update-menu.yml).
+    // menu.json is updated by hand each month (the district site blocks automated fetches).
     // If it's missing, the plain link above to the school meals page stays.
     fetch("menu.json", { cache: "no-cache" })
       .then(r => r.json())
@@ -873,7 +873,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
   <h2>The school calendar</h2>
   <p id="calnote"><a class="calink" id="callink" href="https://www.acsdvt.org/families/school-calendar" target="_blank" rel="noopener noreferrer">School Calendar</a> <span class="menunote">· opens the district calendar</span></p>
   <script>
-    // calendar.json is refreshed daily by the same GitHub Action as menu.json.
+    // calendar.json is updated by hand each school year.
     // If it's missing, the link above goes to the district calendar page.
     fetch("calendar.json", { cache: "no-cache" })
       .then(r => r.json())
